@@ -12,7 +12,7 @@ from datetime import date
 from dotenv import load_dotenv
 from google import genai
 
-MODELO = "gemini-2.5-flash"
+MODELO = "gemini-3.5-flash-lite"
 
 PROMPT = """Você organiza anotações soltas em listas de tarefas.
 Hoje é {hoje}.
