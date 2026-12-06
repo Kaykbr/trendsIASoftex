@@ -1,0 +1,14 @@
+# Segredos: o .env tem a chave real da API e NUNCA vai para o Git
+.env
+
+# Ambiente virtual do Python
+.venv/
+
+# Arquivos gerados pelo Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Logs (entram no nível Avançado)
+*.log
+logs/

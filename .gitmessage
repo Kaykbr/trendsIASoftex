@@ -1,0 +1,21 @@
+
+# ─────────────────────────────────────────────────────────────
+#  Formato:  tipo(escopo opcional): emoji descrição no imperativo
+#  Exemplo:  feat: ✨ adiciona leitura da anotação pelo terminal
+#
+#  Tipos (sempre em pt-BR, minúsculo, sem ponto final):
+#   feat:     ✨ nova funcionalidade
+#   fix:      🐛 correção de bug
+#   docs:     📝 documentação (README, relatório)
+#   test:     ✅ testes
+#   refactor: ♻️ reorganiza o código sem mudar o comportamento
+#   style:    🎨 formatação, sem mudar a lógica
+#   perf:     ⚡ melhora de desempenho
+#   chore:    🔧 configuração e tarefas (.gitignore, .env.example)
+#   build:    📦 dependências (requirements.txt)
+#   ci:       👷 integração contínua
+#
+#  Regras: até ~72 caracteres na 1ª linha; corpo (opcional)
+#  depois de uma linha em branco, explicando o PORQUÊ.
+#  Linhas começando com # são ignoradas.
+# ─────────────────────────────────────────────────────────────
