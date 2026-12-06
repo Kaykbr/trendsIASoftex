@@ -1,9 +1,13 @@
-"""P0 - Organizador de anotações (nível Básico).
+"""P0 - Cards de agendamento para a CRC (nível Básico).
 
-Fluxo: lê a anotação no terminal -> monta o pedido -> envia ao Gemini -> mostra a lista de tarefas.
+Problema: o atendente da CRC (central de relacionamento com o cliente) de uma clínica monta uma
+ficha geral do paciente e, a partir dela, escreve à mão um card para o médico e as mensagens
+para o paciente (confirmação, lembrete de 24 horas e aviso no dia).
 
-Como rodar (na pasta do projeto, com o .venv ativado):
-    python -m src.main
+Fluxo: lê a ficha no terminal -> monta o pedido -> envia ao Gemini -> mostra os cards.
+
+Como rodar (na pasta do projeto):
+    .venv\\Scripts\\python -m src.main
 """
 
 import os
@@ -14,22 +18,36 @@ from google import genai
 
 MODELO = "gemini-3.5-flash-lite"
 
-PROMPT = """Você organiza anotações soltas em listas de tarefas.
+PROMPT = """Você ajuda o atendente da CRC (central de relacionamento com o cliente) de uma clínica.
 Hoje é {hoje}.
 
-Leia a anotação abaixo e extraia SOMENTE as tarefas (coisas que alguém precisa fazer).
-Para cada tarefa, informe:
-- a prioridade (ALTA, MÉDIA ou BAIXA), considerando prazos e urgência;
-- o prazo em formato DD/MM, se der para deduzir (ex.: "amanhã", "sexta"); senão, escreva "sem prazo".
+A partir da ficha do paciente abaixo, escreva as 4 mensagens a seguir, nesta ordem e com
+exatamente estes títulos:
 
-Responda só com a lista, ordenada da prioridade mais alta para a mais baixa, neste formato:
-1. [ALTA] Tarefa (prazo: DD/MM)
+=== CARD PARA O MÉDICO ===
+Somente: nome do paciente, telefone, data, hora e motivo da consulta.
+Não coloque endereço nem valor (o médico já sabe onde atende).
 
-Se não houver nenhuma tarefa, responda apenas: Nenhuma tarefa encontrada.
+=== CARD PARA O PACIENTE (CONFIRMAÇÃO) ===
+Mensagem cordial de WhatsApp com: nome do paciente, data, hora, médico e especialidade,
+local com endereço e valor da consulta.
+Não cite medicamentos nem detalhes do motivo da consulta (a mensagem pode aparecer na tela
+bloqueada do celular).
 
-Anotação:
+=== LEMBRETE 24 HORAS ANTES ===
+Mensagem curta lembrando que a consulta é amanhã, com hora, médico e local com endereço.
+
+=== AVISO NO DIA DA CONSULTA ===
+Mensagem curta lembrando que a consulta é hoje, com hora e local com endereço.
+
+Regras:
+- Use SOMENTE as informações da ficha. Nunca invente endereço, valor, médico, data ou hora.
+- Se faltar alguma informação, escreva [FALTA: nome da informação] no lugar dela.
+- Datas no formato DD/MM e horas no formato HH:MM.
+
+Ficha do paciente:
 \"\"\"
-{texto}
+{ficha}
 \"\"\"
 """
 
@@ -39,23 +57,23 @@ def main():
     load_dotenv()
     chave = os.getenv("GEMINI_API_KEY")
 
-    # 2. Lê a anotação, que pode ter várias linhas; uma linha vazia encerra
-    print("Cole sua anotação. Para terminar, deixe uma linha vazia e pressione Enter:")
+    # 2. Lê a ficha, que tem várias linhas; uma linha vazia encerra
+    print("Cole a ficha do paciente. Para terminar, deixe uma linha vazia e pressione Enter:")
     linhas = []
     while True:
         linha = input()
         if linha == "":
             break
         linhas.append(linha)
-    texto = "\n".join(linhas)
+    ficha = "\n".join(linhas)
 
     # 3. Monta o pedido (prompt) e envia ao Gemini
-    pedido = PROMPT.format(hoje=date.today().strftime("%d/%m/%Y"), texto=texto)
+    pedido = PROMPT.format(hoje=date.today().strftime("%d/%m/%Y"), ficha=ficha)
     cliente = genai.Client(api_key=chave)
     resposta = cliente.models.generate_content(model=MODELO, contents=pedido)
 
-    # 4. Mostra o resultado
-    print("\n=== Lista de tarefas ===")
+    # 4. Mostra os cards
+    print()
     print(resposta.text)
 
 
