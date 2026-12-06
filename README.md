@@ -59,6 +59,8 @@ exemplo, e avisa no topo quais dados estão faltando.
 | `src/resposta.py` | Confere se a resposta é o JSON esperado |
 | `src/cards.py` | Monta os 4 cards e calcula as datas |
 | `src/erros.py` | Tipos de erro, cada um com mensagem para o usuário |
+| `src/registro.py` | Log em `logs/cards.log`, sem dados sensíveis |
+| `tests/` | Testes automáticos (`pytest`), sem chamar o Gemini |
 
 ## Limites do projeto
 
@@ -87,7 +89,8 @@ Bibliotecas usadas (versões fixas no `requirements.txt`):
 | Biblioteca | Versão | Para quê |
 |---|---|---|
 | `google-genai` | 3.7.0 | Chamar o Gemini |
-| `python-dotenv` | 1.2.4 | Ler a chave do arquivo `.env` |
+| `python-dotenv` | 1.2.4 | Ler a chave e os parâmetros do arquivo `.env` |
+| `pytest` | 9.2.0 | Rodar os testes automáticos |
 
 ## Configuração do acesso ao LLM
 
@@ -104,6 +107,28 @@ Bibliotecas usadas (versões fixas no `requirements.txt`):
    GEMINI_API_KEY=sua_chave_aqui
    ```
    Sem aspas e sem espaços. O `.env` está no `.gitignore`, então **a chave nunca vai para o GitHub**.
+
+### Parâmetros do LLM
+
+Os parâmetros ficam no `.env` e podem ser trocados **sem mexer no código**. Se uma linha faltar ou
+ficar vazia, vale o padrão. Um valor inválido (ex.: `GEMINI_TEMPERATURA=quente`) gera uma mensagem
+de configuração inválida.
+
+| Variável | Padrão | Faixa aceita | Para quê |
+|---|---|---|---|
+| `GEMINI_MODELO` | `gemini-3.5-flash-lite` | nome de um modelo do Gemini | Qual modelo usar |
+| `GEMINI_TEMPERATURA` | `0.2` | 0 a 2 | Baixa = respostas estáveis, ideal para extrair dados |
+| `GEMINI_MAX_TOKENS` | `1024` | 1 a 65536 | Tamanho máximo da resposta |
+| `GEMINI_TIMEOUT_SEGUNDOS` | `30` | 0.001 a 600 | Quanto esperar antes de desistir |
+
+Para testar um valor só uma vez, sem editar o `.env`, use uma variável no terminal (ela vale mais
+que o `.env`):
+
+```powershell
+$env:GEMINI_TEMPERATURA = "0.8"
+.venv\Scripts\python -m src.main
+Remove-Item Env:GEMINI_TEMPERATURA
+```
 
 ## Execução
 
@@ -204,6 +229,24 @@ termina com código de saída 1.
 
 As mensagens **nunca mostram a chave**.
 
+## Logs
+
+Cada execução registra o que aconteceu em `logs/cards.log` (a pasta está no `.gitignore`):
+
+```
+2026-12-05 22:48:10,458 | INFO    | início da execução
+2026-12-05 22:48:10,458 | INFO    | configuração: modelo=gemini-3.5-flash-lite temperatura=0.2 max_tokens=1024 timeout=30.0s
+2026-12-05 22:48:10,459 | INFO    | ficha recebida: 110 caracteres, 4 linhas
+2026-12-05 22:48:11,900 | INFO    | resposta do Gemini em 1.44 s (269 caracteres)
+2026-12-05 22:48:11,900 | INFO    | campos extraídos: 8 de 10; faltando: ['local', 'endereco']
+2026-12-05 22:48:11,900 | INFO    | fim: cards gerados
+2026-12-05 22:48:17,048 | WARNING | erro previsto: ConfiguracaoError
+```
+
+O log registra **o que aconteceu**, nunca **o conteúdo**: não entram a chave, o nome, o telefone, o
+motivo da consulta nem o texto da ficha. Só tamanhos, tempos, nomes de campos e tipos de erro. Um
+teste automático (`test_log_nao_tem_dados_sensiveis`) confere isso.
+
 ### Como reproduzir os erros de credencial e de rede
 
 ```powershell
@@ -225,7 +268,27 @@ Remove-Item Env:HTTPS_PROXY
 
 ## Testes
 
-Os testes foram feitos de duas formas:
+### Testes automáticos (simulados, sem chamar o Gemini)
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+Resultado esperado: `61 passed`. Os testes **não usam a internet nem a sua chave**: o Gemini é
+trocado por um falso (mock), e o `.env` real não é lido (cada teste usa uma pasta temporária).
+
+| Arquivo | O que testa |
+|---|---|
+| `tests/test_entrada.py` | Leitura da ficha, bloqueio de ficha vazia ou grande demais |
+| `tests/test_config.py` | `.env` ausente, chave vazia ou de exemplo, parâmetros válidos e inválidos, chave fora do `print` |
+| `tests/test_prompt_e_resposta.py` | Montagem do prompt; JSON válido, vazio, cortado ou sem os campos |
+| `tests/test_cards.py` | Cálculo das datas (véspera, ano seguinte, 31/02), privacidade de cada card, `[FALTA: ...]` |
+| `tests/test_llm_client.py` | Parâmetros enviados ao Gemini; tradução de erros 400/403/404/429/503, rede e timeout |
+| `tests/test_main.py` | Fluxo completo, mensagem sem traceback e **log sem dados sensíveis** |
+
+### Testes manuais
+
+Os testes manuais foram feitos de duas formas:
 
 - **Reais:** chamada de verdade ao Gemini, com a chave do autor.
 - **Simulados:** sem chamar o Gemini. A função que chama o LLM é trocada por uma falsa, que devolve
@@ -248,8 +311,10 @@ Os testes foram feitos de duas formas:
 | 13 | Resposta que não é JSON | Simulado | ✅ Mensagem de formato inesperado |
 | 14 | JSON sem os campos esperados | Simulado | ✅ Mensagem de formato inesperado |
 | 15 | JSON dentro de ` ```json ` com data impossível (31/02) | Simulado | ✅ Moldura removida, data marcada como `[VERIFICAR]` |
-
-Testes automáticos com `pytest` entram no nível Avançado.
+| 16 | `GEMINI_TEMPERATURA=quente` | Real (bloqueado antes de chamar o Gemini) | ✅ Mensagem de configuração inválida |
+| 17 | `GEMINI_MAX_TOKENS=15` (resposta cortada pelo limite) | Real | ✅ Mensagem de formato inesperado |
+| 18 | `GEMINI_MODELO=modelo-que-nao-existe` | Real | ✅ Mensagem de modelo não encontrado |
+| 19 | `GEMINI_TIMEOUT_SEGUNDOS=0.001` | Real | ✅ Mensagem de tempo esgotado |
 
 ## Limitações conhecidas
 
@@ -257,8 +322,6 @@ Testes automáticos com `pytest` entram no nível Avançado.
   cards antes de enviar.
 - Sem o ano na ficha, o programa supõe a **próxima vez** que a data acontece (ex.: em dezembro,
   "05/01" vira janeiro do ano seguinte).
-- O modelo é fixo no código (`src/config.py`); torná-lo configurável pelo `.env` faz parte do nível
-  Avançado.
 - Dependência de internet e do plano gratuito do Gemini (limite de uso por minuto e por dia).
 
 ## Uso de IA no desenvolvimento
