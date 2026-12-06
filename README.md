@@ -84,6 +84,9 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
+> Se acabou de instalar o Python ou o Git, **feche e abra o terminal** antes desses comandos; senão
+> aparece "Python was not found" ou "git não é reconhecido".
+
 Bibliotecas usadas (versões fixas no `requirements.txt`):
 
 | Biblioteca | Versão | Para quê |
@@ -247,6 +250,12 @@ O log registra **o que aconteceu**, nunca **o conteúdo**: não entram a chave, 
 motivo da consulta nem o texto da ficha. Só tamanhos, tempos, nomes de campos e tipos de erro. Um
 teste automático (`test_log_nao_tem_dados_sensiveis`) confere isso.
 
+Para ver o log no PowerShell com os acentos certos:
+
+```powershell
+Get-Content logs\cards.log -Encoding utf8 -Tail 20
+```
+
 ### Como reproduzir os erros de credencial e de rede
 
 ```powershell
@@ -315,6 +324,24 @@ Os testes manuais foram feitos de duas formas:
 | 17 | `GEMINI_MAX_TOKENS=15` (resposta cortada pelo limite) | Real | ✅ Mensagem de formato inesperado |
 | 18 | `GEMINI_MODELO=modelo-que-nao-existe` | Real | ✅ Mensagem de modelo não encontrado |
 | 19 | `GEMINI_TIMEOUT_SEGUNDOS=0.001` | Real | ✅ Mensagem de tempo esgotado |
+
+### Validação em ambiente limpo
+
+Em 05/12/2026 o projeto foi clonado do GitHub numa pasta nova (branch `feature/avancado`), num
+Windows 11 com Python 3.12.10, seguindo **só este README**: `git clone` → `python -m venv .venv` →
+`pip install -r requirements.txt` → `copy .env.example .env` → chave no `.env` → `pytest` →
+execução com `exemplos\ficha_ficticia.txt`.
+
+Resultado: instalação sem erros, **61 testes passando** e cards gerados com o Gemini real.
+
+Problemas encontrados ao longo do projeto e como foram resolvidos:
+
+| Problema | Como foi identificado | Correção |
+|---|---|---|
+| `.venv\Scripts\activate` bloqueado ("a execução de scripts foi desabilitada") | Primeira execução no PowerShell do autor | O README usa `.venv\Scripts\python` direto, sem ativar |
+| "Python was not found" logo após instalar o Python | Terminal aberto antes da instalação | Aviso no README para reabrir o terminal |
+| `pip` mostra um aviso em vermelho sobre nova versão do pip | Validação em ambiente limpo | É só um aviso (a instalação termina com sucesso); não precisa fazer nada |
+| `Get-Content logs\cards.log` mostra "extraÃ­dos" em vez de "extraídos" | Validação em ambiente limpo | O arquivo está certo (UTF-8); o README indica `-Encoding utf8` para ler |
 
 ## Limitações conhecidas
 
