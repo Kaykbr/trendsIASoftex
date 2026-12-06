@@ -1,80 +1,70 @@
-"""P0 - Cards de agendamento para a CRC (nível Básico).
+"""P0 - Cards de agendamento para a CRC (nível Intermediário).
 
 Problema: o atendente da CRC (central de relacionamento com o cliente) de uma clínica monta uma
 ficha geral do paciente e, a partir dela, escreve à mão um card para o médico e as mensagens
 para o paciente (confirmação, lembrete de 24 horas e aviso no dia).
 
-Fluxo: lê a ficha no terminal -> monta o pedido -> envia ao Gemini -> mostra os cards.
+Fluxo (cada etapa num módulo):
+    config.py     -> carrega e valida o .env
+    entrada.py    -> lê e valida a ficha digitada
+    prompt.py     -> monta o pedido ao Gemini
+    llm_client.py -> chama o Gemini e traduz os erros
+    resposta.py   -> confere o JSON devolvido
+    cards.py      -> monta os 4 cards e calcula as datas
 
 Como rodar (na pasta do projeto):
     .venv\\Scripts\\python -m src.main
 """
 
-import os
+import sys
 from datetime import date
 
-from dotenv import load_dotenv
-from google import genai
+from src.cards import montar_cards
+from src.config import carregar_config
+from src.entrada import ler_ficha, validar_ficha
+from src.erros import ErroP0
+from src.llm_client import chamar_llm
+from src.prompt import montar_prompt
+from src.resposta import interpretar_resposta
 
-MODELO = "gemini-3.5-flash-lite"
 
-PROMPT = """Você ajuda o atendente da CRC (central de relacionamento com o cliente) de uma clínica.
-Hoje é {hoje}.
+def configurar_terminal_utf8():
+    """Garante acentos e emojis mesmo quando a saída vai para um arquivo ou pipe no Windows."""
+    for fluxo in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8")
 
-A partir da ficha do paciente abaixo, escreva as 4 mensagens a seguir, nesta ordem e com
-exatamente estes títulos:
 
-=== CARD PARA O MÉDICO ===
-Somente: nome do paciente, telefone, data, hora e motivo da consulta.
-Não coloque endereço nem valor (o médico já sabe onde atende).
+def executar() -> int:
+    """Roda o fluxo completo. Devolve 0 se deu certo e 1 se houve erro."""
+    try:
+        # A configuração vem primeiro: se faltar a chave, o usuário descobre
+        # antes de perder tempo colando a ficha.
+        config = carregar_config()
+        ficha = validar_ficha(ler_ficha())
+        hoje = date.today()
 
-=== CARD PARA O PACIENTE (CONFIRMAÇÃO) ===
-Mensagem cordial de WhatsApp com: nome do paciente, data, hora, médico e especialidade,
-local com endereço e valor da consulta.
-Não cite medicamentos nem detalhes do motivo da consulta (a mensagem pode aparecer na tela
-bloqueada do celular).
+        print("\nGerando os cards...\n")
+        texto = chamar_llm(montar_prompt(ficha, hoje), config)
+        dados = interpretar_resposta(texto)
 
-=== LEMBRETE 24 HORAS ANTES ===
-Mensagem curta lembrando que a consulta é amanhã, com hora, médico e local com endereço.
+        print(montar_cards(dados, hoje))
+        return 0
 
-=== AVISO NO DIA DA CONSULTA ===
-Mensagem curta lembrando que a consulta é hoje, com hora e local com endereço.
-
-Regras:
-- Use SOMENTE as informações da ficha. Nunca invente endereço, valor, médico, data ou hora.
-- Se faltar alguma informação, escreva [FALTA: nome da informação] no lugar dela.
-- Datas no formato DD/MM e horas no formato HH:MM.
-
-Ficha do paciente:
-\"\"\"
-{ficha}
-\"\"\"
-"""
+    except ErroP0 as erro:  # erros previstos: só a mensagem, sem traceback
+        print(f"\n❌ {erro}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:  # Ctrl+C
+        print("\nOperação cancelada.", file=sys.stderr)
+        return 1
+    except Exception as erro:  # qualquer outra coisa: um bug nosso
+        print(f"\n❌ Erro inesperado ({type(erro).__name__}). Tente de novo.", file=sys.stderr)
+        return 1
 
 
 def main():
-    # 1. Carrega a chave do arquivo .env (ela não fica escrita no código)
-    load_dotenv()
-    chave = os.getenv("GEMINI_API_KEY")
-
-    # 2. Lê a ficha, que tem várias linhas; uma linha vazia encerra
-    print("Cole a ficha do paciente. Para terminar, deixe uma linha vazia e pressione Enter:")
-    linhas = []
-    while True:
-        linha = input()
-        if linha == "":
-            break
-        linhas.append(linha)
-    ficha = "\n".join(linhas)
-
-    # 3. Monta o pedido (prompt) e envia ao Gemini
-    pedido = PROMPT.format(hoje=date.today().strftime("%d/%m/%Y"), ficha=ficha)
-    cliente = genai.Client(api_key=chave)
-    resposta = cliente.models.generate_content(model=MODELO, contents=pedido)
-
-    # 4. Mostra os cards
-    print()
-    print(resposta.text)
+    configurar_terminal_utf8()
+    sys.exit(executar())
 
 
 if __name__ == "__main__":
