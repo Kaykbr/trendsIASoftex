@@ -27,8 +27,11 @@ def chamar_llm(prompt: str, config: Config) -> str | None:
         resposta = cliente.models.generate_content(
             model=config.modelo,
             contents=prompt,
-            # Pede ao Gemini que responda em JSON (e não em texto livre)
-            config=types.GenerateContentConfig(response_mime_type="application/json"),
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",  # responde em JSON, não em texto livre
+                temperature=config.temperatura,
+                max_output_tokens=config.max_tokens,
+            ),
         )
     except errors.APIError as erro:
         # O Gemini recebeu o pedido e respondeu com um código de erro
