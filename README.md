@@ -4,7 +4,7 @@ Projeto P0 do programa **TrendsIA (Softex)**: uma aplicação Python de terminal
 (Google Gemini) para transformar a **ficha de um paciente** em **mensagens prontas** para o médico
 e para o paciente.
 
-> 🎥 **Vídeo de apresentação:** _(link será adicionado aqui)_
+> 🎥 **Vídeo de apresentação:** https://youtu.be/jmmWUVm-QrY
 
 ---
 
@@ -15,7 +15,7 @@ e para o paciente.
 > **mensagens de confirmação, lembrete de 24 horas e aviso no dia** para o paciente, porque hoje
 > escreve cada mensagem à mão, o que toma tempo e causa erros (data errada, informação esquecida).
 
-**Quem tem a necessidade:** um atendente de CRC de uma clínica (caso real de um familiar do autor).
+**Quem tem a necessidade:** um atendente de CRC de uma clínica (caso real de uma amiga do autor).
 Para cada agendamento ele monta uma ficha com hospital, nome, telefone, médico, dia, hora, motivo,
 interesse e valor, e depois reescreve essas informações em várias mensagens.
 
